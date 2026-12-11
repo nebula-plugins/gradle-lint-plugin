@@ -8,6 +8,36 @@ import spock.lang.Subject
 @Subject(SpaceAssignmentRule)
 class SpaceAssignmentRuleSpec extends BaseIntegrationTestKitSpec {
 
+    def 'keeps fluent version catalog alias versions and still fixes project version assignment'() {
+        gradleVersion = '9.9.2'
+        buildFile << """
+            plugins {
+                id 'version-catalog'
+                id 'nebula.lint'
+            }
+            gradleLint.rules = ['space-assignment']
+
+            version '1.0'
+
+            catalog {
+                versionCatalog {
+                    library('example-library', 'org.example', 'example-library').version('latest.release')
+                }
+            }
+        """
+
+        when:
+        runTasks('fixLintGradle', '--warning-mode', 'none', '--no-configuration-cache')
+
+        then:
+        buildFile.text.contains("version = '1.0'")
+        buildFile.text.contains("library('example-library', 'org.example', 'example-library').version('latest.release')")
+        !buildFile.text.contains("library('example-library', 'org.example', 'example-library').version =")
+
+        and:
+        runTasks('help', '--warning-mode', 'none')
+    }
+
     def 'does not rewrite deprecated varargs methods such as artifactUrls into an assignment'() {
         gradleVersion = '9.6.1'
         buildFile << """

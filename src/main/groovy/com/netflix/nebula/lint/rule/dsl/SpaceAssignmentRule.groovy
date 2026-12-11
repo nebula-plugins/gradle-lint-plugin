@@ -32,6 +32,9 @@ class SpaceAssignmentRule extends ModelAwareGradleLintRule {
         if (call.arguments.size() != 1 || call.arguments[-1] instanceof ClosureExpression) {
             return
         }
+        if (isVersionCatalogBuilderVersionCall(call)) {
+            return
+        }
 
         def receiverClass = receiver(call)?.clazz
         if (receiverClass == null) {
@@ -71,6 +74,19 @@ class SpaceAssignmentRule extends ModelAwareGradleLintRule {
      */
     private static boolean isDeprecatedVarargsMethod(java.lang.reflect.Method method) {
         return method.isVarArgs()
+    }
+
+    /**
+     * Version catalog aliases configure their version through a fluent builder method.
+     * Model-based receiver lookup can fall back to Project for this Gradle DSL, where
+     * Project.version looks like a writable property even though the alias builder has
+     * no such property.
+     */
+    private boolean isVersionCatalogBuilderVersionCall(MethodCallExpression call) {
+        call.methodAsString == 'version' &&
+                dslStack().contains('versionCatalog') &&
+                call.objectExpression instanceof MethodCallExpression &&
+                ['library', 'plugin'].contains(call.objectExpression.methodAsString)
     }
 
     private boolean isGradleGroup(MethodCallExpression call) {
